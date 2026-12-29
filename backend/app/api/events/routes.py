@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.api.auth.service import get_current_admin
 from app.api.events import service, etl_runner
+from app.api.events.mapa import referencia_mapa
 from app.api.events.service import eliminar_evento, limpiar_inactivos, detectar_duplicados_activos
 from app.api.events.schemas import (
-    EventoResponse, EventoCreate, EventoUpdate, EventoMapPoint,
+    EventoResponse, EventoDetalleResponse, EventoCreate, EventoUpdate, EventoMapPoint,
     MetricasEventos, EventosPublicoResponse, ETLStatusResponse,
 )
 from app.core.config import settings
@@ -82,7 +83,7 @@ def _obtener_ip_cliente(request: Request) -> str:
     return client_host or "unknown"
 
 
-@router.get("/{evento_id}", response_model=EventoResponse)
+@router.get("/{evento_id}", response_model=EventoDetalleResponse)
 def detalle_evento(evento_id: int, request: Request, db: Session = Depends(get_db)):
     ev = service.obtener_evento_por_id(db, evento_id)
     if not ev:
@@ -93,7 +94,8 @@ def detalle_evento(evento_id: int, request: Request, db: Session = Depends(get_d
         service.incrementar_vistas(db, evento_id)
         db.refresh(ev)
  
-    return ev
+    evento = EventoResponse.model_validate(ev)
+    return EventoDetalleResponse(**evento.model_dump(), referencia_mapa=referencia_mapa(evento))
 
 
 # ── Endpoints administrativos (requieren JWT) ─────────────────────────────────

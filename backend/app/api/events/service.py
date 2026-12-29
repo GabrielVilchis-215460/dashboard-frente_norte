@@ -5,6 +5,7 @@ from typing import Optional, List, Tuple
 from collections import Counter
 from app.models.eventos import Evento
 from app.models.organizacion import Organizacion
+from app.api.events.mapa import agrupar_eventos
 from app.api.events.schemas import EventoCreate, EventoUpdate, EventoMapPoint, EventoResponse
 
 
@@ -49,53 +50,10 @@ def obtener_historial_eventos(
     return q.order_by(Evento.fecha.desc()).offset(skip).limit(limit).all()
 
 def obtener_eventos_mapa(db: Session) -> List[EventoMapPoint]:
-    """Agrupa eventos próximos activos por organización (con coordenadas)."""
-    fecha_hoy = date.today()
-    eventos = (
-        db.query(Evento)
-        .options(joinedload(Evento.organizacion))
-        .filter(
-            Evento.activo == True,
-            # próximo: aún no empieza, O ya empezó pero aún no termina
-            or_(
-                Evento.fecha >= fecha_hoy,
-                and_(Evento.fecha_fin.isnot(None), Evento.fecha_fin >= fecha_hoy),
-            ),
-            # tiene coordenadas propias O viene de una org con coordenadas
-            or_(
-                and_(Evento.latitud.isnot(None), Evento.longitud.isnot(None)),
-                Evento.organizacion_id.isnot(None),
-            ),
-        )
-        .order_by(Evento.fecha.asc())
-        .all()
-    )
+    """Filtra las mismas fechas que el listado de próximos y agrupa por sede."""
+    eventos = obtener_eventos_proximos(db, date.today())
+    return agrupar_eventos([EventoResponse.model_validate(ev) for ev in eventos])
 
-    grupos: dict[int, EventoMapPoint] = {}
-    for ev in eventos:
-        # Coordenadas: primero las del propio evento, luego las de la org
-        lat = ev.latitud if ev.latitud is not None else (ev.organizacion.latitud if ev.organizacion else None)
-        lng = ev.longitud if ev.longitud is not None else (ev.organizacion.longitud if ev.organizacion else None)
-        if lat is None or lng is None:
-            continue
-
-        org = ev.organizacion
-        org_id = org.id if org else ev.id * -1  # clave única si no hay org
-        org_nombre = org.nombre if org else ev.nombre
-
-        if org_id not in grupos:
-            grupos[org_id] = EventoMapPoint(
-                organizacion_id=org.id if org else None,
-                organizacion_nombre=org_nombre,
-                latitud=lat,
-                longitud=lng,
-                total_eventos=0,
-                eventos=[],
-            )
-        grupos[org_id].total_eventos += 1
-        grupos[org_id].eventos.append(EventoResponse.model_validate(ev))
-
-    return list(grupos.values())
 
 def obtener_metricas_eventos(db: Session) -> dict:
     """Agrupa los KPIs específicos del módulo de Eventos"""
