@@ -73,7 +73,9 @@ export function Home() {
         {loadingMapa ? (
           <Skeleton width="100%" height="380px" borderRadius="16px" />
         ) : (
-          <PublicMap eventPoints={eventPoints} />
+          <>
+            <PublicMap eventPoints={eventPoints} />
+          </>
         )}
       </section>
 

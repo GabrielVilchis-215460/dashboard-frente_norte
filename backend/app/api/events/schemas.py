@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, field_validator
 from datetime import date, time
-from typing import Optional, List
+from typing import Optional, List, Literal
 
 class DistribucionItem(BaseModel):
     label: str
@@ -48,6 +48,16 @@ class EventoResponse(BaseModel):
     organizacion: Optional[OrganizacionBasica] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ReferenciaMapa(BaseModel):
+    latitud: float
+    longitud: float
+    origen: Literal["organizacion", "evento"]
+
+
+class EventoDetalleResponse(EventoResponse):
+    referencia_mapa: Optional[ReferenciaMapa]
 
 
 class EventoCreate(BaseModel):

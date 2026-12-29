@@ -7,6 +7,8 @@ import { JUAREZ_CENTER, DEFAULT_ZOOM } from './mapConfig';
 import styles from './EcosystemMap.module.css';
 import L from 'leaflet';
 import 'leaflet.heat';
+import 'leaflet.markercluster';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
 
 export type MapMode = 'pins' | 'heatmap' | 'events';
 
@@ -19,6 +21,7 @@ interface Props {
   center?: [number, number];
   zoom?: number;
   showEventCount?: boolean;
+  overviewEvents?: boolean;
 }
 
 // Genera el SVG de un pin circular con el color del tipo
@@ -66,6 +69,7 @@ export function EcosystemMap({
   center,
   zoom,
   showEventCount = true,
+  overviewEvents = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -147,9 +151,10 @@ export function EcosystemMap({
     markerLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
-    setTimeout(() => map.invalidateSize(), 100);
+    const resizeTimer = setTimeout(() => map.invalidateSize(), 100);
 
     return () => {
+      clearTimeout(resizeTimer);
       clearTimeout(hintTimer);
       map.remove();
       mapRef.current = null;
@@ -157,6 +162,14 @@ export function EcosystemMap({
       markersRef.current.clear();
     };
   }, []);
+
+  // Solo el Home ajusta el encuadre. Escribir en el buscador no debe reiniciar el zoom.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !overviewEvents || !eventPoints.length) return;
+    const bounds = L.latLngBounds(eventPoints.map(p => L.latLng(p.latitud, p.longitud)));
+    map.fitBounds(bounds, { padding: [32, 32], maxZoom: 15, animate: false });
+  }, [overviewEvents, eventPoints]);
 
   // Actualizar pines cuando cambian los datos o el modo
   useEffect(() => {
@@ -194,6 +207,26 @@ export function EcosystemMap({
 
     // ── Modo eventos ──
     if (mode === 'events') {
+      const layer = markerLayerRef.current!;
+      const counts = new Map<L.Marker, number>();
+      const target = overviewEvents
+        ? L.markerClusterGroup({
+            maxClusterRadius: 34,
+            showCoverageOnHover: false,
+            iconCreateFunction(cluster) {
+              // El contador suma eventos, no el número de organizaciones.
+              const total = cluster.getAllChildMarkers().reduce(
+                (sum, marker) => sum + (counts.get(marker) ?? 0), 0,
+              );
+              return L.divIcon({
+                className: styles.eventCluster,
+                html: String(total),
+                iconSize: [30, 30],
+              });
+            },
+          }).addTo(layer)
+        : layer;
+
       eventPoints.forEach((punto) => {
         const icon = L.divIcon({
           className: '',
@@ -201,17 +234,26 @@ export function EcosystemMap({
           iconSize: [22, 22],
           iconAnchor: [11, 11],
         });
-        const preview = punto.eventos.slice(0, 3)
-          .map((ev) => `<li>${ev.nombre}</li>`).join('');
-        const mas = punto.total_eventos > 3
-          ? `<li style="opacity:0.6">+${punto.total_eventos - 3} más</li>` : '';
-        L.marker([punto.latitud, punto.longitud], { icon })
-          .bindTooltip(
-            `<strong>${punto.organizacion_nombre}</strong>
-             <ul style="margin:4px 0 0;padding-left:14px;font-size:11px">${preview}${mas}</ul>`,
-            { direction: 'top' }
-          )
-          .addTo(markerLayerRef.current!);
+        const content = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = punto.organizacion_nombre;
+        const list = document.createElement('ul');
+        list.className = styles.eventList;
+        for (const ev of punto.eventos.slice(0, 3)) {
+          const item = document.createElement('li');
+          item.textContent = ev.nombre;
+          list.appendChild(item);
+        }
+        if (punto.total_eventos > 3) {
+          const more = document.createElement('li');
+          more.textContent = `+${punto.total_eventos - 3} más`;
+          list.appendChild(more);
+        }
+        content.append(title, list);
+        const marker = L.marker([punto.latitud, punto.longitud], { icon })
+          .bindTooltip(content, { direction: 'top' });
+        counts.set(marker, punto.total_eventos);
+        target.addLayer(marker);
       });
       return;
     }
@@ -236,7 +278,7 @@ export function EcosystemMap({
       markerLayerRef.current!.addLayer(marker);
       markersRef.current.set(pin.id, marker);
     });
-  }, [pins, eventPoints, mode, selectedId, onPinClick, showEventCount]);
+  }, [pins, eventPoints, mode, selectedId, onPinClick, showEventCount, overviewEvents]);
 
   // Centrar mapa cuando se selecciona un pin
   useEffect(() => {

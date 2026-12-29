@@ -1,6 +1,9 @@
 import { EcosystemMap } from '../../pages/Map/components/EcosystemMap';
-import type { EventoMapPoint } from '../../types';
+import type { EventoMapPoint, PinMapa } from '../../types';
 import styles from './PublicMap.module.css';
+
+const emptyPins: PinMapa[] = [];
+const ignorePin = () => {};
 
 interface Props {
   eventPoints: EventoMapPoint[];
@@ -19,11 +22,12 @@ export function PublicMap({ eventPoints, height = 380, center, zoom, showEventCo
   return (
     <div className={styles.wrapper} style={{ height }}>
       <EcosystemMap
-        pins={[]}
+        pins={emptyPins}
         eventPoints={eventPoints}
         mode="events"
+        overviewEvents={!center && showEventCount}
         selectedId={null}
-        onPinClick={() => {}}
+        onPinClick={ignorePin}
         center={center}
         zoom={zoom}
         showEventCount={showEventCount}
