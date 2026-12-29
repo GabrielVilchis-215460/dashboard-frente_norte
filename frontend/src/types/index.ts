@@ -331,8 +331,16 @@ export interface MetricasEventos {
   historico_eventos_trimestral: HistoricoTrimestralItem[];
 }
  
+export interface EventoDetalle extends Evento {
+  referencia_mapa: {
+    latitud: number;
+    longitud: number;
+    origen: 'organizacion' | 'evento';
+  } | null;
+}
+
 export interface EventoMapPoint {
-  organizacion_id: number;
+  organizacion_id: number | null;
   organizacion_nombre: string;
   latitud: number;
   longitud: number;

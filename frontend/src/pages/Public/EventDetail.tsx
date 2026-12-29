@@ -7,12 +7,12 @@ import { Skeleton } from '../../components/ui';
 import { publicApi } from '../../services/publicApi';
 import { formatFechaEvento, formatHorario } from '../../utils/format';
 import { ROUTES } from '../../constants/routes';
-import type { Evento, EventoMapPoint } from '../../types';
+import type { EventoDetalle, EventoMapPoint } from '../../types';
 import styles from './EventDetail.module.css';
 
 export function EventDetail() {
   const { id } = useParams<{ id: string }>();
-  const [evento, setEvento] = useState<Evento | null>(null);
+  const [evento, setEvento] = useState<EventoDetalle | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -48,17 +48,17 @@ export function EventDetail() {
     );
   }
 
-  const mapaPoint: EventoMapPoint | null =
-    evento.organizacion?.latitud && evento.organizacion?.longitud
-      ? {
-          organizacion_id: evento.organizacion.id,
-          organizacion_nombre: evento.organizacion.nombre,
-          latitud: evento.organizacion.latitud,
-          longitud: evento.organizacion.longitud,
-          total_eventos: 1,
-          eventos: [evento],
-        }
-      : null;
+  const referencia = evento.referencia_mapa;
+  const mapaPoint: EventoMapPoint | null = referencia
+    ? {
+        organizacion_id: evento.organizacion?.id ?? null,
+        organizacion_nombre: evento.organizacion?.nombre ?? evento.nombre,
+        latitud: referencia.latitud,
+        longitud: referencia.longitud,
+        total_eventos: 1,
+        eventos: [evento],
+      }
+    : null;
 
   return (
     <div className={styles.page}>
@@ -135,7 +135,9 @@ export function EventDetail() {
 
       {mapaPoint && (
         <section className={styles.mapSection}>
-          <h2 className={styles.sectionTitle}>Mapa</h2>
+          <h2 className={styles.sectionTitle}>
+            {referencia?.origen === 'organizacion' ? 'Sede de la organización' : 'Ubicación aproximada del evento'}
+          </h2>
           <PublicMap
             eventPoints={[mapaPoint]}
             height={360}

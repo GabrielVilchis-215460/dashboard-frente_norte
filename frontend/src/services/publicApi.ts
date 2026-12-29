@@ -1,7 +1,7 @@
 // -- Consumo público del API de eventos (sin auth) --
 
 import axios from 'axios';
-import type { Evento, EventoMapPoint } from '../types';
+import type { Evento, EventoDetalle, EventoMapPoint } from '../types';
 
 const publicClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8000',
@@ -43,7 +43,7 @@ export const publicApi = {
 
   getEventoDetalle: (id: number | string) =>
     publicClient
-      .get<Evento>(`/api/eventos/${id}`)
+      .get<EventoDetalle>(`/api/eventos/${id}`)
       .then((r) => r.data),
 
   getEventosMapa: () =>
