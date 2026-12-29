@@ -72,3 +72,62 @@ def test_dos_lugares_sin_sede_y_distintos_eventos_sin_organizacion():
         crear_evento(3, sede=None), crear_evento(4, sede=None),
     ]
     assert len(agrupar_eventos(eventos)) == 4
+
+
+def test_el_paso_online_training_en_descripcion_sin_ubicacion():
+    ev = crear_evento(169, coords=(None, None), sede=(31.75532, -106.49314))
+    ev.nombre = "Pricing Strategies for SMEs"
+    ev.descripcion = (
+        "Online training focused on helping local suppliers make more informed "
+        "pricing decisions, evaluate different pricing models, and confidently "
+        "defend their prices in bids and negotiations."
+    )
+    assert referencia_mapa(ev) is None
+    assert agrupar_eventos([ev]) == []
+    assert agrupar_eventos([ev, crear_evento(167)])[0].total_eventos == 1
+
+
+@pytest.mark.parametrize("campo,texto", [
+    ("ubicacion", "Online Event"),
+    ("ubicacion", "VIA ZOOM"),
+    ("ubicacion", "Virtual Workshop"),
+    ("ubicacion", "Online (Microsoft Teams)"),
+    ("nombre", "ONLINE TRAINING — Pricing"),
+    ("nombre", "Virtual workshop: Science"),
+    ("descripcion", "  oNlInE   TrAiNiNg for small businesses."),
+    ("descripcion", "Join us for an online workshop on pricing."),
+    ("descripcion", "This event will be held online."),
+    ("descripcion", "This session will take place via Zoom."),
+    ("descripcion", "Webinar on science education."),
+    ("descripcion", "Capacitación en línea para docentes."),
+    ("descripcion", "El taller se impartirá en modalidad virtual."),
+    ("nombre", "Taller virtual de robótica"),
+])
+def test_modalidad_virtual_en_ambos_idiomas(campo, texto):
+    ev = crear_evento()
+    setattr(ev, campo, texto)
+    assert referencia_mapa(ev) is None
+    assert agrupar_eventos([ev]) == []
+
+
+@pytest.mark.parametrize("ubicacion,nombre,descripcion", [
+    (None, "Pricing Strategies for SMEs", "Training for small businesses."),
+    (None, "Workshop", "Online registration required. Register online today."),
+    (None, "Taller", "Registro en línea. Compra boletos online."),
+    (None, "Taller de realidad virtual", "Virtual reality workshop."),
+    (None, "Online safety", "Training on online fraud prevention."),
+    (None, "Hybrid event", "Join our online training or attend in person."),
+    ("Híbrido", "Taller", "Taller virtual con opción presencial."),
+    ("Presencial y virtual", "Online training", None),
+    ("Museo", "Taller", "Aprende a crear un curso en línea."),
+    ("Auditorio", "Seminario", "Online training materials are available."),
+    (None, "Training", "This is not an online event."),
+    (None, "Charla", "El evento no será virtual."),
+    (None, "Taller", "Prerrequisito: completar un curso en línea."),
+    (None, "Robotics", "Online training materials are available."),
+])
+def test_presencial_hibrido_o_sin_evidencia_conserva_mapa(ubicacion, nombre, descripcion):
+    ev = crear_evento(ubicacion=ubicacion)
+    ev.nombre, ev.descripcion = nombre, descripcion
+    assert referencia_mapa(ev) is not None
+    assert len(agrupar_eventos([ev])) == 1
